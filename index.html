@@ -271,10 +271,18 @@ async function loadHome() {
       return `<div class="pos"><div class="row"><b>${esc(o.nama)}</b><span class="tag ${st[0]}">${esc(st[1])}</span></div>
         ${barHtml(p, st[0])}<div class="row muted"><span>${rp(o.realisasi)} dari ${rp(o.anggaran)}</span><span>Pemasukan ${rp(o.pemasukan)}</span></div></div>`;
     }).join('') + `</div>`;
-    const urut = r.baris.slice().sort((a, b) => (b.realisasi / (b.anggaran || 1)) - (a.realisasi / (a.anggaran || 1)));
+    // per pos digabung: pos yang dipegang berdua jadi satu baris, nama pemegang ditampilkan
+    const gab = [];
+    r.baris.forEach(b => {
+      let g = gab.find(x => x.pos === b.pos);
+      if (!g) { g = { pos: b.pos, anggaran: 0, realisasi: 0, pemegang: [] }; gab.push(g); }
+      g.anggaran += b.anggaran; g.realisasi += b.realisasi;
+      if (g.pemegang.indexOf(b.pemegang) < 0) g.pemegang.push(b.pemegang);
+    });
+    const urut = gab.sort((a, b) => (b.realisasi / (b.anggaran || 1)) - (a.realisasi / (a.anggaran || 1)));
     h += `<div class="card"><h2>Per pos</h2>` + urut.map(b => {
       const st = statusPos(b.realisasi, b.anggaran);
-      return `<div class="pos"><div class="row"><span>${esc(b.pos)} <span class="muted">· ${esc(b.pemegang)}</span></span><span class="tag ${st[0]}">${esc(st[1])}</span></div>
+      return `<div class="pos"><div class="row"><span>${esc(b.pos)} <span class="muted">· ${esc(b.pemegang.join(' & '))}</span></span><span class="tag ${st[0]}">${esc(st[1])}</span></div>
         ${barHtml(st[2], st[0])}<div class="muted">${rp(b.realisasi)} dari ${rp(b.anggaran)}</div></div>`;
     }).join('') + (r.lainnya ? `<div class="pos muted">Pos di luar anggaran: ${rp(r.lainnya)}</div>` : '') + `</div>`;
     // grafik 12 bulan
