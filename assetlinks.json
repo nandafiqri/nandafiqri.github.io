@@ -1,8 +1,0 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "io.github.nandafiqri.twa",
-        "sha256_cert_fingerprints": ["01:CE:0C:08:EA:2F:36:AA:84:3A:1D:F0:8A:9C:68:C0:1B:0F:20:94:11:CD:1A:2B:3A:B4:A1:D0:40:E2:3C:EC"]
-      }
-    }]
