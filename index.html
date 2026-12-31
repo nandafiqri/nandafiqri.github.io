@@ -81,6 +81,10 @@
     .legend{display:flex;gap:14px;font-size:11px;color:var(--abu);margin-top:6px}
     .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
     .hidden{display:none!important}
+    .hbtn{background:none;border:0;color:#fff;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+    .hbtn:active{background:rgba(255,255,255,.15)}
+    .hbtn.putar svg{animation:sp .8s linear infinite}
+    #ptr{height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--abu);font-size:12px;gap:8px;transition:height .2s}
     .offline{background:var(--kuningsoft);color:var(--kuning);font-size:12px;padding:8px 14px;text-align:center}
   </style>
 </head>
@@ -88,7 +92,10 @@
 <div class="app">
   <header>
     <div class="row"><div><h1>Uang Bulanan</h1><div class="sub" id="hdrSub">Fiqri &amp; Nanda</div></div>
-      <button id="btnSetting" style="background:none;border:0;color:#fff;font-size:20px" aria-label="Pengaturan">&#9881;</button></div>
+      <div style="display:flex;gap:4px">
+        <button id="btnRefresh" class="hbtn" aria-label="Muat ulang data" title="Muat ulang data"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+        <button id="btnSetting" class="hbtn" aria-label="Pengaturan" style="font-size:20px">&#9881;</button>
+      </div></div>
     <div class="bulan" id="bulanBar">
       <button id="prevM" aria-label="Bulan sebelumnya">&#8249;</button>
       <div class="lbl" id="bulanLbl">-</div>
@@ -96,6 +103,7 @@
     </div>
   </header>
   <div class="offline hidden" id="offlineBar"></div>
+  <div id="ptr"><span class="spin dark"></span><span id="ptrTxt">Tarik untuk memuat ulang</span></div>
 
   <!-- ========== SETUP ========== -->
   <main id="vSetup" class="hidden">
@@ -217,6 +225,50 @@ function go(v) {
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.go));
 $('#btnSetting').onclick = () => go('setup');
+
+/* ---------------- REFRESH ---------------- */
+// Ambil ulang daftar pos/anggaran + data halaman yang sedang dibuka (tanpa perlu login ulang)
+let sedangRefresh = false;
+async function refreshSemua(diam) {
+  if (sedangRefresh || !cfg.api || !cfg.pin) return;
+  sedangRefresh = true;
+  const b = $('#btnRefresh'); b.classList.add('putar');
+  try {
+    const r = await api('init');
+    INIT = r; store.set('ub_init', r); isiPos();
+    if (!$('#vHome').classList.contains('hidden')) await loadHome();
+    if (!$('#vList').classList.contains('hidden')) await loadList();
+    flushQueue();
+    if (!diam) toast('Data diperbarui');
+  } catch (e) { if (!diam) errHandler(e); }
+  b.classList.remove('putar'); sedangRefresh = false;
+}
+$('#btnRefresh').onclick = () => refreshSemua(false);
+// otomatis saat aplikasi dibuka kembali dari latar belakang
+let terakhirSembunyi = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) terakhirSembunyi = Date.now();
+  else if (terakhirSembunyi && Date.now() - terakhirSembunyi > 30000) refreshSemua(true);
+});
+// tarik layar ke bawah untuk memuat ulang
+(function () {
+  let y0 = null, tarik = 0;
+  const ptr = $('#ptr'), txt = $('#ptrTxt');
+  window.addEventListener('touchstart', e => { y0 = (window.scrollY <= 0 && $('#vSetup').classList.contains('hidden')) ? e.touches[0].clientY : null; tarik = 0; }, { passive: true });
+  window.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    tarik = Math.max(0, e.touches[0].clientY - y0);
+    ptr.style.transition = 'none';
+    ptr.style.height = Math.min(56, tarik / 2.2) + 'px';
+    txt.textContent = tarik > 110 ? 'Lepaskan untuk memuat ulang' : 'Tarik untuk memuat ulang';
+  }, { passive: true });
+  window.addEventListener('touchend', async () => {
+    if (y0 === null) return;
+    ptr.style.transition = '';
+    if (tarik > 110) { ptr.style.height = '44px'; txt.textContent = 'Memuat ulang...'; await refreshSemua(false); }
+    ptr.style.height = '0'; y0 = null; tarik = 0;
+  });
+})();
 function setBulanLbl() { $('#bulanLbl').textContent = BULAN[cur.bulan - 1] + ' ' + cur.tahun; }
 $('#prevM').onclick = () => { cur.bulan--; if (cur.bulan < 1) { cur.bulan = 12; cur.tahun--; } refresh(); };
 $('#nextM').onclick = () => { cur.bulan++; if (cur.bulan > 12) { cur.bulan = 1; cur.tahun++; } refresh(); };
@@ -366,7 +418,10 @@ function resetForm() {
   strukUrl = ''; $('#scanImg').classList.add('hidden'); $('#scanHint').classList.add('hidden');
   $('#scanInfo').textContent = 'Foto struk, total & tanggal terisi otomatis';
 }
-function prepAdd() { if (!$('#fWho').dataset.val) seg($('#fWho'), cfg.saya); isiPos(); if (!$('#fTgl').value) $('#fTgl').value = hariIni(); }
+function prepAdd() {
+  if (!$('#fWho').dataset.val) seg($('#fWho'), cfg.saya); isiPos(); if (!$('#fTgl').value) $('#fTgl').value = hariIni();
+  if (cfg.api && cfg.pin) api('init').then(r => { INIT = r; store.set('ub_init', r); isiPos(); }).catch(() => {});
+}
 $('#fJumlah').addEventListener('input', e => {
   const n = e.target.value.replace(/\D/g, '');
   e.target.value = n ? Number(n).toLocaleString('id-ID') : '';
