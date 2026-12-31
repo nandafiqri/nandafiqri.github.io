@@ -1,6 +1,6 @@
 // Service worker Uang Bulanan: simpan tampilan aplikasi agar cepat dibuka & tetap terbuka saat offline.
 // Data (API Google Apps Script) TIDAK disimpan di cache, selalu diambil langsung.
-const CACHE = 'uang-bulanan-v1';
+const CACHE = 'uang-bulanan-v2';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
